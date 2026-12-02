@@ -406,9 +406,12 @@ if(EU){cfg.cookieless_mode='always';cfg.disable_session_recording=true;}
 posthog.init(KEY,cfg);if(EU)posthog.register({zb_privacy:'eu_cookieless'});
 })();
 </script>
-
+<script id="meta-pixel">
+if(!window.ZB_EU){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','4649483758629670');fbq('track','PageView');}
+</script>
 </head>
 <body>
+<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=4649483758629670&ev=PageView&noscript=1"></noscript>
 <header class="top"><div class="wrap"><a class="mark" href="https://zenithbureau.com/" aria-label="Zenith Bureau">Zenith Bureau</a></div></header>
 
 <main>
@@ -968,6 +971,7 @@ posthog.init(KEY,cfg);if(EU)posthog.register({zb_privacy:'eu_cookieless'});
     var d=data(), fit=(d.company!=='other' && d.deal!=='under-2l');
     form.hidden=true; document.querySelector('.app-top').hidden=true;
     ph(fit?'lp_qualified':'lp_not_fit',{company:d.company,deal:d.deal,face:d.face,start:d.start});
+    if(fit){ try{ if(window.fbq) fbq('track','Lead',{content_name:'lp-qualified'}); }catch(e){} }
     if(!fit){ var nb=document.getElementById('app-no'); nb.hidden=false; var f=nb.querySelector('[data-first]'); if(f) f.textContent=(d.name.split(' ')[0]||'there'); return; }
     var yes=document.getElementById('app-yes'); yes.hidden=false;
     var dg=d.whatsapp.replace(/\D/g,''), phone=/^\s*\+/.test(d.whatsapp)?'+'+dg:(dg.length===10?'+91'+dg:'+'+dg);
