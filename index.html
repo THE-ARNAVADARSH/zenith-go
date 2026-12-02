@@ -932,6 +932,16 @@ if(!window.ZB_EU){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.
   var back=document.getElementById('app-back'), next=document.getElementById('app-next'), err=document.getElementById('app-err');
   var LABELS=['Question 1 of 4','Question 2 of 4','Your details','Question 3 of 4','Question 4 of 4'];
   function ph(ev,props){ try{ if(window.posthog&&posthog.capture) posthog.capture(ev,props||{}); }catch(e){} }
+  /* Meta CAPI (2 Dec 2026): PostHog forwards lp_qualified / lp_booked to Meta server-side. The browser pixel
+     and the server event share one event ID so Meta counts each once. EU visitors: no pixel and no CAPI. */
+  function ck(n){ var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)')); return m?decodeURIComponent(m[1]):''; }
+  function eid(p){ try{ return p+'_'+crypto.randomUUID(); }catch(e){ return p+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,10); } }
+  function metaProps(d,phone,id){
+    if(window.ZB_EU) return {meta_ok:false};
+    var fbclid=''; try{ fbclid=new URLSearchParams(location.search).get('fbclid')||''; if(!fbclid){ var at=JSON.parse(localStorage.getItem('zb_attr')||'null'); if(at&&at.landing) fbclid=new URL(at.landing,location.href).searchParams.get('fbclid')||''; } }catch(e){}
+    var nm=(d.name||'').trim().split(/\s+/);
+    return {meta_ok:true,meta_event_id:id,email:d.email,phone:phone,first_name:nm[0]||'',last_name:nm.length>1?nm[nm.length-1]:'',fbp:ck('_fbp'),fbc:ck('_fbc'),fbclid:fbclid};
+  }
   function val(n){ var el=form.querySelector('input[name="'+n+'"]:checked')||form.elements[n]; return el?(el.value||'').trim():''; }
   function show(k){
     i=k; steps.forEach(function(s,j){ s.hidden=(j!==k); });
@@ -970,11 +980,12 @@ if(!window.ZB_EU){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.
   function finish(){
     var d=data(), fit=(d.company!=='other' && d.deal!=='under-2l');
     form.hidden=true; document.querySelector('.app-top').hidden=true;
-    ph(fit?'lp_qualified':'lp_not_fit',{company:d.company,deal:d.deal,face:d.face,start:d.start});
-    if(fit){ try{ if(window.fbq) fbq('track','Lead',{content_name:'lp-qualified'}); }catch(e){} }
+    var dg=d.whatsapp.replace(/\D/g,''), phone=/^\s*\+/.test(d.whatsapp)?'+'+dg:(dg.length===10?'+91'+dg:'+'+dg);
+    var leadId=eid('lead'), base={company:d.company,deal:d.deal,face:d.face,start:d.start};
+    ph(fit?'lp_qualified':'lp_not_fit',fit?Object.assign(base,metaProps(d,phone,leadId)):base);
+    if(fit){ try{ if(window.fbq) fbq('track','Lead',{content_name:'lp-qualified'},{eventID:leadId}); }catch(e){} }
     if(!fit){ var nb=document.getElementById('app-no'); nb.hidden=false; var f=nb.querySelector('[data-first]'); if(f) f.textContent=(d.name.split(' ')[0]||'there'); return; }
     var yes=document.getElementById('app-yes'); yes.hidden=false;
-    var dg=d.whatsapp.replace(/\D/g,''), phone=/^\s*\+/.test(d.whatsapp)?'+'+dg:(dg.length===10?'+91'+dg:'+'+dg);
     var pre={name:d.name,email:d.email,attendeePhoneNumber:phone,lp_company:d.company,lp_deal:d.deal,lp_face:d.face,lp_start:d.start,lp_profile:d.profile,cta:'lp-form'};
     try{ var at=JSON.parse(localStorage.getItem('zb_attr')||'null'); if(at){ ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','landing','ref'].forEach(function(k){ if(at[k]) pre[k]=String(at[k]).slice(0,120); }); } }catch(e){}
     try{ if(window.posthog&&!window.ZB_EU&&posthog.get_distinct_id){ var pid=posthog.get_distinct_id(); if(pid&&pid.charAt(0)!=='$') pre.ph_id=pid; } }catch(e){}
@@ -985,7 +996,8 @@ if(!window.ZB_EU){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.
       Cal("init","zbintro",{origin:"https://cal.com"});
       Cal.ns.zbintro("inline",{elementOrSelector:"#cal-inline",calLink:CAL_LINK,config:Object.assign({layout:"month_view"},pre)});
       Cal.ns.zbintro("ui",{hideEventTypeDetails:true,layout:"month_view"});
-      var booked=function(){ ph('lp_booked',{company:d.company,deal:d.deal}); try{ if(window.fbq) fbq('track','Schedule'); }catch(e){} };
+      var schedId=eid('sched'), bookedOnce=false;
+      var booked=function(){ if(bookedOnce) return; bookedOnce=true; ph('lp_booked',Object.assign({company:d.company,deal:d.deal},metaProps(d,phone,schedId))); try{ if(window.fbq) fbq('track','Schedule',{},{eventID:schedId}); }catch(e){} };
       Cal.ns.zbintro("on",{action:"bookingSuccessful",callback:booked});
       Cal.ns.zbintro("on",{action:"bookingSuccessfulV2",callback:booked});
     }catch(e){}
